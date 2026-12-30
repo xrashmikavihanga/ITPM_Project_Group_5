@@ -1,0 +1,312 @@
+-- AutoCare AI: schema and SAMPLE data. Local demo only. Demo password: Demo@12345
+-- Uses a NEW database so existing data is not touched.
+CREATE DATABASE autocare_demo CHARACTER SET utf8mb4;
+USE autocare_demo;
+
+CREATE TABLE service_centers (
+	name VARCHAR(120) NOT NULL, 
+	address VARCHAR(255) NOT NULL, 
+	phone VARCHAR(20) NOT NULL, 
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (name)
+) ENGINE=InnoDB;
+
+CREATE TABLE service_packages (
+	name VARCHAR(100) NOT NULL, 
+	description TEXT NOT NULL, 
+	included TEXT, 
+	price NUMERIC(10, 2) NOT NULL, 
+	duration_minutes INTEGER NOT NULL, 
+	is_active BOOL NOT NULL, 
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (name)
+) ENGINE=InnoDB;
+
+CREATE TABLE users (
+	full_name VARCHAR(120) NOT NULL, 
+	email VARCHAR(190) NOT NULL, 
+	phone VARCHAR(20) NOT NULL, 
+	address VARCHAR(255) NOT NULL, 
+	password_hash VARCHAR(255) NOT NULL, 
+	`role` ENUM('customer','admin') NOT NULL, 
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (email)
+) ENGINE=InnoDB;
+
+CREATE TABLE service_rules (
+	package_id INTEGER NOT NULL, 
+	interval_km INTEGER NOT NULL, 
+	interval_months INTEGER NOT NULL, 
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(package_id) REFERENCES service_packages (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE UNIQUE INDEX ix_service_rules_package_id ON service_rules (package_id);
+
+CREATE TABLE time_slots (
+	center_id INTEGER NOT NULL, 
+	slot_date DATE NOT NULL, 
+	start_time TIME NOT NULL, 
+	end_time TIME NOT NULL, 
+	is_enabled BOOL NOT NULL, 
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (center_id, slot_date, start_time), 
+	FOREIGN KEY(center_id) REFERENCES service_centers (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE INDEX ix_time_slots_center_id ON time_slots (center_id);
+CREATE INDEX ix_time_slots_slot_date ON time_slots (slot_date);
+
+CREATE TABLE vehicles (
+	user_id INTEGER NOT NULL, 
+	brand VARCHAR(60) NOT NULL, 
+	model VARCHAR(60) NOT NULL, 
+	year INTEGER NOT NULL, 
+	mileage INTEGER NOT NULL, 
+	registration_number VARCHAR(20) NOT NULL, 
+	fuel_type VARCHAR(20) NOT NULL, 
+	transmission VARCHAR(20) NOT NULL, 
+	category VARCHAR(30) NOT NULL, 
+	driving_pattern ENUM('City','Highway','Mixed') NOT NULL, 
+	is_active BOOL NOT NULL, 
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	UNIQUE (registration_number)
+) ENGINE=InnoDB;
+CREATE INDEX ix_vehicles_user_id ON vehicles (user_id);
+
+CREATE TABLE appointments (
+	user_id INTEGER NOT NULL, 
+	vehicle_id INTEGER NOT NULL, 
+	package_id INTEGER NOT NULL, 
+	slot_id INTEGER NOT NULL, 
+	active_slot_id INTEGER, 
+	total_price NUMERIC(10, 2) NOT NULL, 
+	status ENUM('Pending','Confirmed','In Progress','Completed','Cancelled') NOT NULL, 
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	FOREIGN KEY(vehicle_id) REFERENCES vehicles (id) ON DELETE RESTRICT, 
+	FOREIGN KEY(package_id) REFERENCES service_packages (id) ON DELETE RESTRICT, 
+	FOREIGN KEY(slot_id) REFERENCES time_slots (id) ON DELETE RESTRICT, 
+	UNIQUE (active_slot_id)
+) ENGINE=InnoDB;
+CREATE INDEX ix_appointments_package_id ON appointments (package_id);
+CREATE INDEX ix_appointments_slot_id ON appointments (slot_id);
+CREATE INDEX ix_appointments_status ON appointments (status);
+CREATE INDEX ix_appointments_user_id ON appointments (user_id);
+CREATE INDEX ix_appointments_vehicle_id ON appointments (vehicle_id);
+
+CREATE TABLE recommendations (
+	vehicle_id INTEGER NOT NULL, 
+	package_id INTEGER, 
+	priority ENUM('Low','Medium','High') NOT NULL, 
+	reason TEXT NOT NULL, 
+	confidence FLOAT, 
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(vehicle_id) REFERENCES vehicles (id) ON DELETE RESTRICT, 
+	FOREIGN KEY(package_id) REFERENCES service_packages (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE INDEX ix_recommendations_package_id ON recommendations (package_id);
+CREATE INDEX ix_recommendations_vehicle_id ON recommendations (vehicle_id);
+
+CREATE TABLE service_records (
+	vehicle_id INTEGER NOT NULL, 
+	package_id INTEGER NOT NULL, 
+	center_id INTEGER NOT NULL, 
+	service_date DATE NOT NULL, 
+	mileage INTEGER NOT NULL, 
+	cost NUMERIC(10, 2) NOT NULL, 
+	notes TEXT, 
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(vehicle_id) REFERENCES vehicles (id) ON DELETE RESTRICT, 
+	FOREIGN KEY(package_id) REFERENCES service_packages (id) ON DELETE RESTRICT, 
+	FOREIGN KEY(center_id) REFERENCES service_centers (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE INDEX ix_service_records_center_id ON service_records (center_id);
+CREATE INDEX ix_service_records_package_id ON service_records (package_id);
+CREATE INDEX ix_service_records_vehicle_id ON service_records (vehicle_id);
+
+CREATE TABLE notifications (
+	user_id INTEGER NOT NULL, 
+	appointment_id INTEGER, 
+	vehicle_id INTEGER, 
+	event_key VARCHAR(120), 
+	message VARCHAR(255) NOT NULL, 
+	is_read BOOL NOT NULL, 
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	FOREIGN KEY(appointment_id) REFERENCES appointments (id) ON DELETE RESTRICT, 
+	FOREIGN KEY(vehicle_id) REFERENCES vehicles (id) ON DELETE RESTRICT, 
+	UNIQUE (event_key)
+) ENGINE=InnoDB;
+CREATE INDEX ix_notifications_appointment_id ON notifications (appointment_id);
+CREATE INDEX ix_notifications_user_id ON notifications (user_id);
+CREATE INDEX ix_notifications_vehicle_id ON notifications (vehicle_id);
+
+CREATE TABLE service_updates (
+	appointment_id INTEGER NOT NULL, 
+	stage ENUM('Booking Received','Booking Confirmed','Vehicle Received','Service In Progress','Quality Inspection','Service Completed') NOT NULL, 
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (appointment_id, stage), 
+	FOREIGN KEY(appointment_id) REFERENCES appointments (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE INDEX ix_service_updates_appointment_id ON service_updates (appointment_id);
+
+INSERT INTO users (id, full_name, email, phone, address, password_hash, role, created_at, updated_at) VALUES
+(1, 'Demo Admin', 'admin@example.com', '0110000000', 'Sample address', 'scrypt:32768:8:1$7KBEDdyCRwi4BLPi$51fa11b7e5cd9b001a87efc14de715074e6d548280f8f01d2e4b9a1a25c9adf9ad689300cf72c6f9cf5845ec80597d720f13421893748785212250bad86bc653', 'admin', UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(2, 'Demo Customer One', 'customer1@example.com', '0770000001', 'Sample address', 'scrypt:32768:8:1$ZtTREgV8R9R0OMoF$5f13657111eb8c2d591db87965aa72e2aea802ffd4c668a40bc9e42516c72fa5dfa77f4c8948530b97fe9c62aceb550ef0f2f9f61d1f933cfb5c68b3737842ff', 'customer', UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(3, 'Demo Customer Two', 'customer2@example.com', '0770000002', 'Sample address', 'scrypt:32768:8:1$REwNssrmbwsqwLKs$1ee431917639660d61f91c0423991fc79a6ad02f4712aa6c7860a43fc4375d737061b0e4fc6a227522b78e531960d03e8746f85743576bb1e0ad0b9e6efff3da', 'customer', UTC_TIMESTAMP(), UTC_TIMESTAMP());
+
+INSERT INTO service_centers (id, name, address, phone, created_at, updated_at) VALUES
+(1, 'Demo Service Center', 'Sample address', '0110000000', UTC_TIMESTAMP(), UTC_TIMESTAMP());
+
+INSERT INTO service_packages (id, name, description, included, price, duration_minutes, is_active, created_at, updated_at) VALUES
+(1, 'Engine Oil Change', 'Demo package: Engine Oil Change', 'Engine Oil Change
+Visual safety check
+Final quality check', 8500, 45, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(2, 'Oil Filter Replacement', 'Demo package: Oil Filter Replacement', 'Oil Filter Replacement
+Visual safety check
+Final quality check', 2500, 20, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(3, 'Air Filter Replacement', 'Demo package: Air Filter Replacement', 'Air Filter Replacement
+Visual safety check
+Final quality check', 3500, 20, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(4, 'Tire Rotation', 'Demo package: Tire Rotation', 'Tire Rotation
+Visual safety check
+Final quality check', 3000, 30, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(5, 'Brake Inspection', 'Demo package: Brake Inspection', 'Brake Inspection
+Visual safety check
+Final quality check', 4000, 45, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(6, 'Battery Inspection', 'Demo package: Battery Inspection', 'Battery Inspection
+Visual safety check
+Final quality check', 1500, 20, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(7, 'Full Vehicle Inspection', 'Demo package: Full Vehicle Inspection', 'Full Vehicle Inspection
+Visual safety check
+Final quality check', 12000, 120, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(8, 'Engine Tune-Up', 'Demo package: Engine Tune-Up', 'Engine Tune-Up
+Visual safety check
+Final quality check', 15000, 120, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(9, 'Transmission Inspection', 'Demo package: Transmission Inspection', 'Transmission Inspection
+Visual safety check
+Final quality check', 6000, 60, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(10, 'Coolant Replacement', 'Demo package: Coolant Replacement', 'Coolant Replacement
+Visual safety check
+Final quality check', 5000, 45, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(11, 'Coolant Inspection', 'Demo package: Coolant Inspection', 'Coolant Inspection
+Visual safety check
+Final quality check', 1500, 20, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP());
+
+INSERT INTO service_rules (id, package_id, interval_km, interval_months, created_at, updated_at) VALUES
+(1, 1, 5000, 6, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(2, 2, 5000, 6, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(3, 3, 15000, 12, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(4, 4, 10000, 6, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(5, 5, 10000, 12, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(6, 6, 10000, 12, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(7, 7, 20000, 12, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(8, 8, 30000, 24, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(9, 9, 40000, 24, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(10, 10, 40000, 24, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(11, 11, 20000, 12, UTC_TIMESTAMP(), UTC_TIMESTAMP());
+
+INSERT INTO time_slots (id, center_id, slot_date, start_time, end_time, is_enabled, created_at, updated_at) VALUES
+(1, 1, CURDATE() + INTERVAL -10 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(2, 1, CURDATE() + INTERVAL 1 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(3, 1, CURDATE() + INTERVAL 1 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(4, 1, CURDATE() + INTERVAL 1 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(5, 1, CURDATE() + INTERVAL 2 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(6, 1, CURDATE() + INTERVAL 2 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(7, 1, CURDATE() + INTERVAL 2 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(8, 1, CURDATE() + INTERVAL 3 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(9, 1, CURDATE() + INTERVAL 3 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(10, 1, CURDATE() + INTERVAL 3 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(11, 1, CURDATE() + INTERVAL 4 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(12, 1, CURDATE() + INTERVAL 4 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(13, 1, CURDATE() + INTERVAL 4 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(14, 1, CURDATE() + INTERVAL 5 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(15, 1, CURDATE() + INTERVAL 5 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(16, 1, CURDATE() + INTERVAL 5 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(17, 1, CURDATE() + INTERVAL 6 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(18, 1, CURDATE() + INTERVAL 6 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(19, 1, CURDATE() + INTERVAL 6 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(20, 1, CURDATE() + INTERVAL 7 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(21, 1, CURDATE() + INTERVAL 7 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(22, 1, CURDATE() + INTERVAL 7 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(23, 1, CURDATE() + INTERVAL 8 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(24, 1, CURDATE() + INTERVAL 8 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(25, 1, CURDATE() + INTERVAL 8 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(26, 1, CURDATE() + INTERVAL 9 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(27, 1, CURDATE() + INTERVAL 9 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(28, 1, CURDATE() + INTERVAL 9 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(29, 1, CURDATE() + INTERVAL 10 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(30, 1, CURDATE() + INTERVAL 10 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(31, 1, CURDATE() + INTERVAL 10 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(32, 1, CURDATE() + INTERVAL 11 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(33, 1, CURDATE() + INTERVAL 11 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(34, 1, CURDATE() + INTERVAL 11 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(35, 1, CURDATE() + INTERVAL 12 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(36, 1, CURDATE() + INTERVAL 12 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(37, 1, CURDATE() + INTERVAL 12 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(38, 1, CURDATE() + INTERVAL 13 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(39, 1, CURDATE() + INTERVAL 13 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(40, 1, CURDATE() + INTERVAL 13 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(41, 1, CURDATE() + INTERVAL 14 DAY, '09:00:00', '11:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(42, 1, CURDATE() + INTERVAL 14 DAY, '11:00:00', '13:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(43, 1, CURDATE() + INTERVAL 14 DAY, '14:00:00', '16:00:00', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP());
+
+INSERT INTO vehicles (id, user_id, brand, model, year, mileage, registration_number, fuel_type, transmission, category, driving_pattern, is_active, created_at, updated_at) VALUES
+(1, 2, 'Toyota', 'Axio', 2018, 68000, 'DEMO-1001', 'Petrol', 'Automatic', 'Sedan', 'City', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(2, 2, 'Suzuki', 'Wagon R', 2020, 41000, 'DEMO-1002', 'Hybrid', 'Automatic', 'Hatchback', 'Mixed', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(3, 3, 'Nissan', 'Leaf', 2019, 52000, 'DEMO-1003', 'Electric', 'Automatic', 'Hatchback', 'Highway', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP());
+
+INSERT INTO service_records (id, vehicle_id, package_id, center_id, service_date, mileage, cost, notes, created_at, updated_at) VALUES
+(1, 1, 1, 1, CURDATE() - INTERVAL 10 DAY, 67800, 8500, 'Sample record', UTC_TIMESTAMP(), UTC_TIMESTAMP());
+
+INSERT INTO appointments (id, user_id, vehicle_id, package_id, slot_id, active_slot_id, total_price, status, created_at, updated_at) VALUES
+(1, 2, 1, 1, 1, 1, 8500, 'Completed', UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(2, 2, 2, 5, 2, 2, 4000, 'Pending', UTC_TIMESTAMP(), UTC_TIMESTAMP());
+
+INSERT INTO service_updates (id, appointment_id, stage, created_at, updated_at) VALUES
+(1, 1, 'Booking Received', UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(2, 1, 'Booking Confirmed', UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(3, 1, 'Vehicle Received', UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(4, 1, 'Service In Progress', UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(5, 1, 'Quality Inspection', UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(6, 1, 'Service Completed', UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+(7, 2, 'Booking Received', UTC_TIMESTAMP(), UTC_TIMESTAMP());
+
+INSERT INTO notifications (id, user_id, appointment_id, vehicle_id, event_key, message, is_read, created_at, updated_at) VALUES
+(1, 2, 1, NULL, NULL, 'Booking #1 is completed.', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());
+
+INSERT INTO recommendations (id, vehicle_id, package_id, priority, reason, confidence, created_at, updated_at) VALUES
+(1, 1, 4, 'Medium', 'Sample recommendation for demonstration.', NULL, UTC_TIMESTAMP(), UTC_TIMESTAMP());
