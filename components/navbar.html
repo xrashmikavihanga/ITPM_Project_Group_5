@@ -1,0 +1,9 @@
+{% set customer = current_user.is_authenticated and current_user.role == 'customer' %}
+<nav class="navbar navbar-dark topbar px-3 justify-content-start gap-2">
+{% if current_user.is_authenticated %}<button class="navbar-toggler d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-label="Open menu"><span class="navbar-toggler-icon"></span></button>{% endif %}
+<span class="navbar-brand me-auto"><i class="bi bi-wrench-adjustable"></i> AutoCare AI</span>
+{% if current_user.is_authenticated %}
+<div class="dropdown"><button class="btn btn-link text-white position-relative" data-bs-toggle="dropdown" aria-label="Notifications, {{ unread_count }} unread"><i class="bi bi-bell fs-5"></i>{% if unread_count %}<span class="badge bg-warning text-dark position-absolute top-0 start-100 translate-middle">{{ unread_count }}</span>{% endif %}</button>
+<ul class="dropdown-menu dropdown-menu-end notices">{% for n in latest_notifications %}<li class="dropdown-item-text {{ 'fw-bold' if not n.is_read }}">{{ n.message }}</li>{% else %}<li class="dropdown-item-text text-secondary">No notifications yet.</li>{% endfor %}</ul></div>
+<span class="text-white d-none d-sm-inline">{{ current_user.full_name }}</span>
+<form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-light btn-sm">Log out</button></form>{% endif %}</nav>
