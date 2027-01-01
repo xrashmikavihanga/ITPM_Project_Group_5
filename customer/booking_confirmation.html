@@ -1,0 +1,1 @@
+{% extends "base.html" %}{% from "components/appointment.html" import summary %}{% block content %}<h1 class="h3">Booking #{{ a.id }} received</h1><p>The service center still needs to confirm it.</p><div class="card card-body mb-3">{{ summary(a) }}</div><a class="btn btn-primary" href="{{ url_for('booking.mine') }}">View my appointments</a>{% endblock %}
