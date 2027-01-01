@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block content %}<h1 class="h3 mb-3">Book a service</h1>
+{% if not vehicles %}<p>You need a registered vehicle before you can book.</p>{% else %}
+<form method="post" id="booking" class="card card-body profile" data-slots="{{ url_for('booking.slots') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label class="form-label" for="vehicle">1. Vehicle</label><select class="form-select mb-3" id="vehicle" name="vehicle" required>{% for v in vehicles %}<option value="{{ v.id }}">{{ v.brand }} {{ v.model }}, {{ v.registration_number }}</option>{% endfor %}</select>
+<label class="form-label" for="package">2. Service</label><select class="form-select mb-3" id="package" name="package" required>{% for p in packages %}<option value="{{ p.id }}" {{ 'selected' if p.id == selected }}>{{ p.name }}, LKR {{ "{:,.2f}".format(p.price) }}, {{ p.duration_minutes }} min</option>{% endfor %}</select>
+<label class="form-label" for="center">3. Service center</label><select class="form-select mb-3" id="center" name="center" required>{% for c in centers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+<label class="form-label" for="date">4. Date</label><input type="date" class="form-control mb-3" id="date" name="date" min="{{ today }}" max="{{ last }}" required>
+<label class="form-label" for="slot">5. Time slot</label><select class="form-select mb-2" id="slot" name="slot" required><option value="">Choose a date first</option></select><p id="slot-status" role="status"></p>
+<button class="btn btn-primary">Confirm booking</button></form>
+<script src="{{ url_for('static', filename='js/booking.js') }}"></script>{% endif %}{% endblock %}
