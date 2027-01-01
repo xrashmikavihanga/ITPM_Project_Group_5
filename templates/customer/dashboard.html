@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% from "components/cards.html" import stat_card, list_card %}{% block content %}
+<h1 class="h3 mb-4">Welcome, {{ current_user.full_name }}</h1>
+<a class="btn btn-primary mb-3" href="{{ url_for('booking.book') }}">Book a service</a>
+<div class="row g-3 mb-3">{% for s in stats %}{{ stat_card(*s) }}{% endfor %}</div>
+<div class="row g-3">
+{% call(a) list_card("Upcoming appointments", upcoming, "No upcoming appointments.") %}<strong>{{ a.package.name }}</strong>, {{ a.vehicle.registration_number }}<br>{{ a.slot.slot_date }} at {{ a.slot.start_time.strftime('%H:%M') }} <span class="badge text-bg-primary">{{ a.status }}</span>{% endcall %}
+{% call(v) list_card("Your vehicles", vehicles, "No vehicles registered yet.") %}<strong>{{ v.brand }} {{ v.model }}</strong> ({{ v.year }})<br>{{ v.registration_number }}, {{ v.mileage }} km{% endcall %}
+{% call(r) list_card("Latest recommendations", recommendations, "No recommendations yet.") %}<strong>{{ r.package.name if r.package else "General check" }}</strong>: {{ r.priority }} priority<br>{{ r.reason }}<br><small>Estimate only. Confirm with a qualified mechanic.</small>{% endcall %}
+{% call(a) list_card("Recent bookings", recent, "No bookings yet.") %}{{ a.package.name }}, booked {{ a.created_at.strftime('%d %b %Y') }} <span class="badge text-bg-secondary">{{ a.status }}</span>{% endcall %}
+</div>{% endblock %}
